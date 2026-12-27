@@ -211,6 +211,7 @@ async function condividi(x,b){
 }
 /* --- cinema --- */
 let musica;
+const FOTO=5000, VIDEO_MAX=7000; /* tempi del Cinema: un video piu' corto finisce da solo, uno piu' lungo si ferma a 7 secondi */
 function pagCinema(){
   let l=lista(rotta.a==='preferiti'||rotta.a==='tutte'||album(rotta.a)?rotta.a:'tutte').slice();
   for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}
@@ -227,11 +228,11 @@ function pagCinema(){
     const x=corr=l[n%l.length];
     try{const r=await url(x);if(!viva||corr!==x)return;file=r.b;sc.innerHTML=`<div class="foto fade">${x.video?`<video src="${r.u}" playsinline muted autoplay></video>`:`<img src="${r.u}" alt="">`}</div>`;misura(sc);
       const y=l[(n+1)%l.length];url(y).catch(()=>{});
-      const vd=$('video',sc);if(vd){vd.muted=true;vd.play().catch(()=>{});vd.onended=()=>{if(!fermo){n++;mostra()}else vd.play()};poi(Math.min(25,(x.d||15)+3)*1000)}else poi(6000);
+      const vd=$('video',sc);if(vd){vd.muted=true;vd.play().catch(()=>{});vd.onended=()=>{if(!fermo){n++;mostra()}else vd.play()};poi(VIDEO_MAX)}else poi(FOTO);
       if(fermo)clearTimeout(t);
     }catch(e){if(!viva)return;if(err<3&&l.length>1){n++;return mostra(err+1)}sc.innerHTML='<p style="font-weight:600;text-align:center">Non c’è internet. Riprova tra poco.</p>'}
   }
-  const ferma=()=>{if(!file)return;fermo=true;clearTimeout(t);comandi();suono()},riparte=()=>{fermo=false;comandi();suono();const vd=$('video',sc);if(vd){vd.play().catch(()=>{});poi(Math.max(2,(vd.duration-vd.currentTime)||4)*1000+800)}else poi(1500)};
+  const ferma=()=>{if(!file)return;fermo=true;clearTimeout(t);comandi();suono()},riparte=()=>{fermo=false;comandi();suono();const vd=$('video',sc);if(vd){vd.play().catch(()=>{});poi(3000)}else poi(1500)};
   sc.onclick=()=>fermo?riparte():ferma();
   $('[data-m]').onclick=()=>{muto=!muto;mem.scrivi('muto',muto);suono()};
   com.onclick=async e=>{if(e.target.closest('[data-k]'))riparte();else if(e.target.closest('[data-h]')){segna(corr.i,'f',corr.f?0:1);comandi()}else if(e.target.closest('[data-c]'))await condividi(corr,file)};
