@@ -270,7 +270,13 @@ function pagAggiungi(){
   <div class="scelta" style="padding-top:16px">${nuovi.map((f,i)=>`<button data-toglinuovo="${i}" style="position:relative" aria-label="Togli questa"><span class="pp"><span class="im" style="display:block">${f.file.type.startsWith('video')?`<video src="${f.u}#t=0.5" muted playsinline preload="metadata"></video>`:`<img src="${f.u}" alt="">`}</span>${f.file.type.startsWith('video')?`<span class="v"><b>${I('pla',19,0,1)}</b></span>`:''}</span><span class="spunta">${I('x',18,3.5)}</span></button>`).join('')}</div>
   <div style="padding:26px 20px 0;position:relative"><p style="font-weight:700;font-size:20px;margin-bottom:12px">2. In quale album?</p><div class="ch" style="font-size:19px">${ALBUM.map(a=>`<button data-inalbum="${a.k}" class="${nuovoA===a.k?'o':''}" aria-pressed="${nuovoA===a.k}" style="padding:11px 18px">${a.n}</button>`).join('')}</div>
   <button class="b sal" data-carica ${nuovi.length&&nuovoA?'':'disabled'} style="width:100%;margin-top:30px;font-size:23px;padding:20px 10px">${nuovi.length&&nuovoA?`Carica ${nuovi.length} in ${album(nuovoA).n}`:'Carica'}</button></div>${nav('-')}`;
-  $('input[type=file]').onchange=e=>{let grossi=0;for(const f of e.target.files){if(!/^(image|video)\//.test(f.type))continue;if(f.size>MAXFILE){grossi++;continue}nuovi.push({file:f,u:URL.createObjectURL(f)})}if(grossi)avviso(grossi===1?'Un video è troppo grande (più di 40 MB): l’ho lasciato fuori.':`${grossi} video sono troppo grandi (più di 40 MB): li ho lasciati fuori.`,5000);disegna(true)};
+  $('input[type=file]').onchange=e=>{metti(e.target.files);disegna(true)};
+}
+function metti(l){let grossi=0;for(let f of l){if(!/^(image|video)\//.test(f.type)){const t=TIPI[(f.name.split('.').pop()||'').toLowerCase()];if(!t)continue;f=new File([f],f.name,{type:t})}if(f.size>MAXFILE){grossi++;continue}nuovi.push({file:f,u:URL.createObjectURL(f)})}if(grossi)avviso(grossi===1?'Un video è troppo grande (più di 40 MB): l’ho lasciato fuori.':`${grossi} video sono troppo grandi (più di 40 MB): li ho lasciati fuori.`,5000)}
+/* immagini mandate dalla galleria del telefono con Condividi: le mette da parte sw.js, qui si ritirano */
+async function ritira(){
+  try{const c=await caches.open('raf-arrivi'),k=await c.keys(),l=[];for(const x of k){const s=await c.match(x),b=await s.blob();l.push(new File([b],decodeURIComponent(s.headers.get('X-Nome')||'immagine'),{type:s.headers.get('Content-Type')||''}));await c.delete(x)}
+    if(l.length){metti(l);if(pronto&&rotta.v==='aggiungi')disegna(true)}}catch(e){}
 }
 const carImg=u=>new Promise((s,n)=>{const m=new Image;m.onload=()=>s(m);m.onerror=()=>n(new Error('img'));m.src=u});
 const tela=(f,w,h,W,H)=>{const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';g.drawImage(f,0,0,w,h,0,0,W,H);return c};
@@ -385,6 +391,9 @@ document.addEventListener('click',async e=>{
 
 /* ============ AVVIO ============ */
 (async()=>{
+  if(!ADMIN)navigator.serviceWorker?.register('sw.js').catch(()=>{});
+  if(location.hash==='#arrivi')history.replaceState({n:0},'','#aggiungi');
+  await ritira();
   const m=location.hash.match(/^#chiave=(.+)$/);
   if(m){history.replaceState(null,'',location.pathname);return entra(decodeURIComponent(m[1]))}
   if(!chiave)return pagChiave();
