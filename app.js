@@ -2,7 +2,7 @@
 /* ============ IMPOSTAZIONI ============ */
 const PROPRIETARIO='Fabio6670', ARCHIVIO='immagini-archivio', RAMO='main';
 const LIMITE=1024*1024*1024, AVVISO=800*1024*1024, MAXFILE=40*1024*1024;
-const ADMIN=!!window.ADMIN, VERSIONE=7; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
+const ADMIN=!!window.ADMIN, VERSIONE=8; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
 const ALBUM=[
  {k:'buongiorno',n:'Buongiorno',bk:'radial-gradient(#fff8 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff8 4px,#0000 4.5px) 11px 11px/22px 22px,#f0c56b',c:'#7d4c12',p:'#f0be5a'},
  {k:'buonanotte',n:'Buonanotte',bk:'radial-gradient(#fff7 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff7 4px,#0000 4.5px) 11px 11px/22px 22px,#dd9c9c',c:'#7e3030',p:'#e58c93'},
@@ -338,7 +338,7 @@ async function carica(){
 function spiega(e){avviso(e.st===0?'Non c’è internet. Riprova quando torna.':e.st===401||e.st===403?'La chiave non funziona più: dillo a Fabrizio.':e.st===404?'Non trovo l’archivio: dillo a Fabrizio.':'Qualcosa non ha funzionato. Riprova tra un momento.',5500)}
 
 /* ============ SOLO PER FABRIZIO ============ */
-const pannello=()=>`<section id="fab" style="margin:26px 18px 0;padding:24px 20px;border-radius:24px;background:#fff;border:3px dashed #8aa596;position:relative"><h2 style="font-size:26px">Per Fabrizio</h2><p style="margin:6px 0 18px">Questa parte la vedi solo tu. Versione ${VERSIONE}</p><button class="b sal" data-zip style="width:100%">${I('giu',28)}Scarica tutto</button><p id="zipdet" style="margin-top:14px;font-weight:600">${(()=>{const d=mem.leggi('copia');return d?`Ultima copia: ${new Date(d).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'})}`:'Non hai ancora fatto la copia.'})()}</p><button class="b bia" data-linkraf style="width:100%;margin-top:14px;font-size:18px">Manda il link a Raffaella</button></section>`;
+const pannello=()=>`<section id="fab" style="margin:26px 18px 0;padding:24px 20px;border-radius:24px;background:#fff;border:3px dashed #8aa596;position:relative;z-index:2"><h2 style="font-size:26px">Per Fabrizio</h2><p style="margin:6px 0 18px">Questa parte la vedi solo tu. Versione ${VERSIONE}</p><button class="b sal" data-zip style="width:100%">${I('giu',28)}Scarica tutto</button><p id="zipdet" style="margin-top:14px;font-weight:600">${(()=>{const d=mem.leggi('copia');return d?`Ultima copia: ${new Date(d).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'})}`:'Non hai ancora fatto la copia.'})()}</p><button class="b bia" data-linkraf style="width:100%;margin-top:14px;font-size:18px">Manda il link a Raffaella</button></section>`;
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^c>>>1:c>>>1;t[n]=c>>>0}return t})();
 function zip(file){ /* zip semplice, senza comprimere: le immagini lo sono gia' */
   const pz=[],ind=[];let off=0;const en=new TextEncoder;
