@@ -211,14 +211,14 @@ async function condividi(x,b){
 }
 /* --- cinema --- */
 let musica;
-const FOTO=5000, VIDEO_MAX=7000; /* tempi del Cinema: un video piu' corto finisce da solo, uno piu' lungo si ferma a 7 secondi */
+const FOTO=4000, VIDEO_MAX=7000; /* tempi del Cinema: un video piu' corto finisce da solo, uno piu' lungo si ferma a 7 secondi */
 function pagCinema(){
   let l=lista(rotta.a==='preferiti'||rotta.a==='tutte'||album(rotta.a)?rotta.a:'tutte').slice();
   for(let i=l.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[l[i],l[j]]=[l[j],l[i]]}
   document.body.className='sala';app().className='piena';
   if(!l.length){app().innerHTML=`<div class="top"><b>Cinema</b><button class="rd" data-indietro style="color:#b84a4a" aria-label="Chiudi">${I('x',34,3.5)}</button></div>`+vuoto('Ancora niente da vedere','Aggiungi qualche immagine e torna qui.');return}
   musica=musica||Object.assign(new Audio('musica.mp3'),{loop:true});
-  let n=0,fermo=false,t=null,corr=null,file=null,muto=mem.leggi('muto',false),viva=true;
+  let n=0,quando=0,fermo=false,t=null,corr=null,file=null,muto=mem.leggi('muto',false),viva=true;
   app().innerHTML=dec('puntini',0,0,412,520,.6)+`<div class="top"><button class="rd" data-m style="color:#4a3a35" aria-label="Accendi o spegni la musica"></button><b id="tit" style="font-size:20px"></b><button class="rd" data-indietro style="width:60px;height:60px;color:#b84a4a" aria-label="Chiudi il cinema">${I('x',36,3.5)}</button></div><div class="scena" style="cursor:pointer"><div class="gira"></div></div><div id="com" style="padding:0 18px calc(22px + var(--sb));min-height:174px;position:relative"></div>`;
   const sc=$('.scena'),com=$('#com');
   const suono=()=>{$('[data-m]').innerHTML=I(muto?'mut':'son',28);if(muto)musica.pause();else{musica.volume=fermo?.25:.8;musica.play().catch(()=>{})}};
@@ -226,14 +226,15 @@ function pagCinema(){
   const poi=ms=>{clearTimeout(t);t=setTimeout(()=>{n++;mostra()},ms)};
   async function mostra(err=0){
     const x=corr=l[n%l.length];
-    try{const r=await url(x);if(!viva||corr!==x)return;file=r.b;sc.innerHTML=`<div class="foto fade">${x.video?`<video src="${r.u}" playsinline muted autoplay></video>`:`<img src="${r.u}" alt="">`}</div>`;misura(sc);
+    try{const r=await url(x);if(!viva||corr!==x)return;file=r.b;quando=Date.now();sc.innerHTML=`<div class="foto fade">${x.video?`<video src="${r.u}" playsinline muted autoplay></video>`:`<img src="${r.u}" alt="">`}</div>`;misura(sc);
       const y=l[(n+1)%l.length];url(y).catch(()=>{});
       const vd=$('video',sc);if(vd){vd.muted=true;vd.play().catch(()=>{});vd.onended=()=>{if(!fermo){n++;mostra()}else vd.play()};poi(VIDEO_MAX)}else poi(FOTO);
       if(fermo)clearTimeout(t);
     }catch(e){if(!viva)return;if(err<3&&l.length>1){n++;return mostra(err+1)}sc.innerHTML='<p style="font-weight:600;text-align:center">Non c’è internet. Riprova tra poco.</p>'}
   }
   const ferma=()=>{if(!file)return;fermo=true;clearTimeout(t);comandi();suono()},riparte=()=>{fermo=false;comandi();suono();const vd=$('video',sc);if(vd){vd.play().catch(()=>{});poi(3000)}else poi(1500)};
-  sc.onclick=()=>fermo?riparte():ferma();
+  /* chi tocca appena l'immagine e' cambiata voleva quella di prima: si torna indietro e si ferma li' */
+  sc.onclick=async()=>{if(fermo)return riparte();if(n>0&&Date.now()-quando<900){clearTimeout(t);n--;await mostra()}ferma()};
   $('[data-m]').onclick=()=>{muto=!muto;mem.scrivi('muto',muto);suono()};
   com.onclick=async e=>{if(e.target.closest('[data-k]'))riparte();else if(e.target.closest('[data-h]')){segna(corr.i,'f',corr.f?0:1);comandi()}else if(e.target.closest('[data-c]'))await condividi(corr,file)};
   let sveglia=null;navigator.wakeLock?.request('screen').then(w=>viva?sveglia=w:w.release()).catch(()=>{});
