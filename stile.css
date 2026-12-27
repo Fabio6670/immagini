@@ -59,3 +59,4 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 .fade{animation:f .7s}@keyframes f{from{opacity:0;transform:scale(1.03)}}
 .sala{background:#54745f;color:#fff}
 @media(prefers-reduced-motion:reduce){.fade{animation:none}}
+.quattro .al:nth-child(5){grid-column:1/-1;justify-self:center;width:calc(50% - 7px)}

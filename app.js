@@ -2,12 +2,13 @@
 /* ============ IMPOSTAZIONI ============ */
 const PROPRIETARIO='Fabio6670', ARCHIVIO='immagini-archivio', RAMO='main';
 const LIMITE=1024*1024*1024, AVVISO=800*1024*1024, MAXFILE=40*1024*1024;
-const ADMIN=!!window.ADMIN, VERSIONE=10; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
+const ADMIN=!!window.ADMIN, VERSIONE=11; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
 const ALBUM=[
  {k:'buongiorno',n:'Buongiorno',bk:'radial-gradient(#fff8 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff8 4px,#0000 4.5px) 11px 11px/22px 22px,#f0c56b',c:'#7d4c12',p:'#f0be5a'},
  {k:'buonanotte',n:'Buonanotte',bk:'radial-gradient(#fff7 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff7 4px,#0000 4.5px) 11px 11px/22px 22px,#dd9c9c',c:'#7e3030',p:'#e58c93'},
  {k:'frasi',n:'Frasi',bk:'repeating-linear-gradient(90deg,#a3bcae 0 15px,#c0d2c7 15px 30px)',c:'#8a5520',cc:'#3c5a4a',p:'#f0be5a'},
- {k:'frasi-spirituali',n:'Frasi spirituali',bk:'repeating-linear-gradient(45deg,#c9a4b8 0 11px,#d9bccb 11px 22px)',c:'#623650',p:'#dfa9c4'}];
+ {k:'frasi-spirituali',n:'Frasi spirituali',bk:'repeating-linear-gradient(45deg,#c9a4b8 0 11px,#d9bccb 11px 22px)',c:'#623650',p:'#dfa9c4'},
+ {k:'bacheca',n:'Bacheca',bk:'radial-gradient(#fff7 5px,#0000 5.5px) 0 0/30px 30px,repeating-linear-gradient(0deg,#e9cfa6 0 13px,#e3c597 13px 26px)',c:'#7a4a2c',p:'#e9a77c'}];
 const album=k=>ALBUM.find(a=>a.k===k);
 
 /* ============ ATTREZZI ============ */
@@ -65,7 +66,7 @@ async function leggi(comm){
 /* "noto" e' l'ultima situazione conosciuta dell'archivio: evita di rileggerlo prima di ogni scrittura.
    Se intanto e' cambiato da un altro telefono GitHub rifiuta la scrittura (422) e allora si rilegge. */
 let noto=null;
-const imposta=()=>{componi(noto.albero,noto.st);mem.scrivi('ultimo',{albero:noto.albero.map(({path,type,sha,size})=>({path,type,sha,size})),st:noto.st});pronto=true};
+const imposta=()=>{componi(noto.albero,noto.st);mem.scrivi('ultimo',{albero:noto.albero.map(({path,type,sha,size})=>({path,type,sha,size})),st:noto.st});pronto=true;anticipa()};
 async function aggiorna(){noto=await leggi(await testa());imposta()}
 let fila=Promise.resolve();
 const inFila=f=>{const p=fila.then(f,f);fila=p.catch(()=>{});return p};
@@ -98,17 +99,27 @@ addEventListener('online',svuotaCoda);
 /* immagini: si scaricano con la chiave e si tengono pronte sul telefono */
 const memo=new Map;let libere=6;const inAttesa=[];
 const turno=f=>new Promise((s,n)=>{const via=()=>{libere--;f().then(s,n).finally(()=>{libere++;inAttesa.shift()?.()})};libere>0?via():inAttesa.push(via)});
+const SCORTA=160; /* immagini intere tenute pronte sul telefono */
+const metteDaParte=async(sha,b,dove)=>{try{await(await caches.open(dove)).put('https://archivio.locale/'+sha,new Response(b,{headers:{'Content-Type':b.type}}))}catch(e){}};
 async function dalla(sha,tipo,dove){
   const u='https://archivio.locale/'+sha;let c=null;
   try{c=await caches.open(dove);const r=await c.match(u);if(r)return await r.blob()}catch(e){}
   const b=new Blob([await turno(()=>gh('git/blobs/'+sha,{grezzo:1}))],{type:tipo});
-  try{await c?.put(u,new Response(b,{headers:{'Content-Type':tipo}}));if(dove==='raf-grandi'){const k=await c.keys();for(const x of k.slice(0,Math.max(0,k.length-40)))await c.delete(x)}}catch(e){}
+  try{await c?.put(u,new Response(b,{headers:{'Content-Type':tipo}}));if(dove==='raf-grandi'){const k=await c.keys();for(const x of k.slice(0,Math.max(0,k.length-SCORTA)))await c.delete(x)}}catch(e){}
   return b;
 }
 function url(x,piccola){
   const sha=piccola?(mini[x.i]||(!x.video&&x.sha)):x.sha;if(!sha)return Promise.reject(new Error('manca'));
   if(!memo.has(sha)){memo.set(sha,dalla(sha,piccola&&mini[x.i]?'image/jpeg':TIPI[x.e],piccola?'raf-mini':'raf-grandi').then(b=>({b,u:URL.createObjectURL(b)})).catch(e=>{memo.delete(sha);throw e}))}
   return memo.get(sha);
+}
+/* all'apertura prepara con calma, una alla volta, le immagini piu' recenti: poi Cinema e album sono immediati */
+let prepara_=false;
+async function anticipa(){
+  if(prepara_||navigator.connection?.saveData)return;prepara_=true;
+  try{await attesa(2500);const c=await caches.open('raf-grandi'),ci=new Set((await c.keys()).map(r=>r.url.split('/').pop()));
+    for(const x of vive().slice(0,120)){if(ci.has(x.sha)||x.b>6e6)continue;while(document.hidden||nuovi.length||libere<5)await attesa(700);await dalla(x.sha,TIPI[x.e],'raf-grandi')}}catch(e){}
+  prepara_=false;
 }
 const occhio=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){occhio.unobserve(e.target);riempi(e.target)}},{rootMargin:'500px'});
 function riempi(el){const x=trova(el.dataset.mini);if(!x)return;url(x,true).then(r=>{const m=new Image;m.alt='';m.src=r.u;el.replaceChildren(m)}).catch(()=>{})}
@@ -197,7 +208,8 @@ function pagFoto(){
   <p id="sottofoto" style="text-align:center;font-weight:600;position:relative;min-height:26px">${n>=0&&l.length>1?`${n+1} di ${l.length}, scorri con il dito`:''}</p>
   <div style="padding:14px 20px calc(26px + var(--sb));position:relative"><button class="b sal" data-condividi="${x.i}" disabled style="width:100%;font-size:28px;padding:22px;border-radius:26px">${I('inv',34)}Condividi</button><p id="mandata" style="text-align:center;margin-top:14px;font-weight:600;font-size:17px;min-height:26px">${mandata(x)}</p></div>`;
   const sc=$('.scena'),io=rotta.k;fotoFile=null;
-  url(x).then(r=>{if(rotta.k!==io)return;fotoFile=r.b;sc.innerHTML=`<div class="foto fade"><i class="nastro"></i>${x.video?`<video src="${r.u}" playsinline loop autoplay muted></video>`:`<img src="${r.u}" alt="">`}${x.video?`<button class="rd" data-audio style="position:absolute;right:16px;bottom:16px" aria-label="Accendi o spegni il suono">${I('mut',28)}</button>`:''}</div>`;misura(sc);$('[data-condividi]').disabled=false;const vd=$('video',sc);if(vd){vd.muted=true;vd.play().catch(()=>{})}
+  url(x,true).then(m=>{if(rotta.k===io&&!fotoFile){sc.innerHTML=`<div class="foto"><i class="nastro"></i><img src="${m.u}" alt=""></div>`;misura(sc)}}).catch(()=>{});
+  url(x).then(r=>{if(rotta.k!==io)return;fotoFile=r.b;sc.innerHTML=`<div class="foto${$('.foto',sc)?'':' fade'}"><i class="nastro"></i>${x.video?`<video src="${r.u}" playsinline loop autoplay muted></video>`:`<img src="${r.u}" alt="">`}${x.video?`<button class="rd" data-audio style="position:absolute;right:16px;bottom:16px" aria-label="Accendi o spegni il suono">${I('mut',28)}</button>`:''}</div>`;misura(sc);$('[data-condividi]').disabled=false;const vd=$('video',sc);if(vd){vd.muted=true;vd.play().catch(()=>{})}
     for(const d of[1,-1]){const y=l[n+d];if(n>=0&&y&&!y.video)url(y).catch(()=>{})}
   }).catch(e=>{if(rotta.k===io)sc.innerHTML=`<p style="text-align:center;font-weight:600;position:relative">${e.st===0?'Non c’è internet.':'Non riesco ad aprirla.'}<br><button class="b" data-riprova style="margin-top:16px">Riprova</button></p>`});
   let x0=null,y0;const passa=d=>{const y=l[n+d];if(n<0||!y)return;const k=`foto/${rotta.a}/${y.i}`;history.replaceState({n:passi},'','#'+k);disegna()};
@@ -242,8 +254,8 @@ function pagCinema(){
   const poi=ms=>{clearTimeout(t);t=setTimeout(()=>{n++;mostra()},ms)};
   async function mostra(err=0){
     const x=corr=l[n%l.length];
-    try{const r=await url(x);if(!viva||corr!==x)return;file=r.b;quando=Date.now();sc.innerHTML=`<div class="foto fade">${x.video?`<video src="${r.u}" playsinline muted autoplay></video>`:`<img src="${r.u}" alt="">`}</div>`;misura(sc);
-      const y=l[(n+1)%l.length];url(y).catch(()=>{});
+    try{const pr=url(x);pr.catch(()=>{});const lento=setTimeout(()=>url(x,true).then(m=>{if(viva&&corr===x&&file===null){sc.dataset.m=x.i;sc.innerHTML=`<div class="foto fade"><img src="${m.u}" alt=""></div>`;misura(sc)}}).catch(()=>{}),n?500:0);file=null;let r;try{r=await pr}finally{clearTimeout(lento)}if(!viva||corr!==x)return;file=r.b;quando=Date.now();const gia=sc.dataset.m===x.i;sc.innerHTML=`<div class="foto${gia?'':' fade'}">${x.video?`<video src="${r.u}" playsinline muted autoplay></video>`:`<img src="${r.u}" alt="">`}</div>`;misura(sc);
+      for(let k=1;k<=3;k++)url(l[(n+k)%l.length]).catch(()=>{});
       const vd=$('video',sc);if(vd){vd.muted=true;vd.play().catch(()=>{});vd.onended=()=>{if(!fermo){n++;mostra()}else vd.play()};poi(VIDEO_MAX)}else poi(FOTO);
       if(fermo)clearTimeout(t);
     }catch(e){if(!viva)return;if(err<3&&l.length>1){n++;return mostra(err+1)}sc.innerHTML='<p style="font-weight:600;text-align:center">Non c’è internet. Riprova tra poco.</p>'}
@@ -263,9 +275,9 @@ function pagTutte(){
   const ces=ordine==='cestino',l=ces?elenco.filter(x=>x.t).sort((a,b)=>b.t-a.t):lista('tutte'),n=scelti.size;
   app().className='';app().style.paddingBottom='';
   app().innerHTML=dec('w-rosa',170,-80,360,300,.55)+dec('w-salvia',-100,-20,320,220,.45)+dec('puntini',0,0,412,520,.7)+`<div style="padding:26px 20px 0;position:relative"><h1 style="font-size:36px;margin-bottom:15px">Tutte le immagini</h1>${barra()}<p style="margin-top:5px">${mb(peso)} su 1 GB, ${peso>AVVISO?'<b>lo spazio sta finendo: dillo a Fabrizio</b>':'c’è ancora tanto posto'}</p><div class="ch" style="margin:15px 0 18px;font-size:17px">${[['recenti','Recenti'],['pesanti','Le più pesanti'],['cestino','Cestino']].map(([k,t])=>`<button data-ordine="${k}" class="${ordine===k?'o':''}" aria-pressed="${ordine===k}">${t}</button>`).join('')}</div>
-  ${l.length&&!sceglie?`<button class="b bia" data-seleziona style="font-size:18px;padding:11px 20px;margin-bottom:12px">${I('ok',22,3)}Seleziona</button>`:''}${sceglie?`<p style="font-weight:700;margin-bottom:12px">Tocca quelle ${ces?'da rimettere a posto':'da togliere'}</p>`:''}</div>
+  ${l.length&&!sceglie?`<button class="b bia" data-seleziona style="font-size:18px;padding:11px 20px;margin-bottom:12px">${I('ok',22,3)}Seleziona</button>`:''}${sceglie?`<p style="font-weight:700;margin-bottom:12px">Tocca quelle ${ces?'da rimettere a posto o da eliminare':'da togliere'}</p>`:''}</div>
   ${l.length?'<div class="scelta" id="lista"></div>':vuoto(ces?'Il cestino è vuoto':'Ancora nessuna immagine',ces?'Quelle che togli finiscono qui, e puoi sempre riprenderle.':'Aggiungi la prima.',!ces)}
-  ${tastoSu}${sceglie?`<div style="height:90px"></div><div class="sotto"><button class="b bia" data-annulla>Annulla</button>${ces?`<button class="b sal lar" data-ripristina ${n?'':'disabled'}>Rimetti a posto${n?' '+n:''}</button>${ADMIN?`<button class="b" data-elimina ${n?'':'disabled'} aria-label="Elimina per sempre">${I('ces',25)}</button>`:''}`:`<button class="b lar" data-cestina ${n?'':'disabled'}>${I('ces',25)}${n?`Sposta ${n} nel cestino`:'Sposta nel cestino'}</button>`}</div>`:''}${nav('tutte')}`;
+  ${tastoSu}${sceglie?`<div style="height:90px"></div><div class="sotto"><button class="b bia" data-annulla>Annulla</button>${ces?`<button class="b sal lar" data-ripristina ${n?'':'disabled'}>Rimetti a posto${n?' '+n:''}</button>${`<button class="b" data-elimina ${n?'':'disabled'} aria-label="Elimina per sempre">${I('ces',25)}</button>`}`:`<button class="b lar" data-cestina ${n?'':'disabled'}>${I('ces',25)}${n?`Sposta ${n} nel cestino`:'Sposta nel cestino'}</button>`}</div>`:''}${nav('tutte')}`;
   if(l.length)aBlocchi(l,'tutte/'+ordine,x=>{const s=scelti.has(x.i);return`<button ${sceglie?`data-scegli="${x.i}" aria-pressed="${s}"`:ces?`data-delcestino`:`data-apri="tutte/${x.i}"`} class="${s?'sel':''}" style="position:relative" aria-label="${x.video?'Video':'Immagine'}, ${mb(x.b)}"><span class="pp">${im(x)}${segnoV(x)}</span>${s?`<span class="spunta">${I('ok',20,3.5)}</span>`:''}<small>${mb(x.b)}</small></button>`});
 }
 async function spostaCestino(dentro){
@@ -290,11 +302,27 @@ function pagAggiungi(){
   <button class="b sal" data-carica ${nuovi.length&&nuovoA?'':'disabled'} style="width:100%;margin-top:30px;font-size:23px;padding:20px 10px">${nuovi.length&&nuovoA?`Carica ${nuovi.length} in ${album(nuovoA).n}`:'Carica'}</button></div>${nav('-')}`;
   $('input[type=file]').onchange=e=>{metti(e.target.files);disegna(true)};
 }
-function metti(l){let grossi=0;for(let f of l){if(!/^(image|video)\//.test(f.type)){const t=TIPI[(f.name.split('.').pop()||'').toLowerCase()];if(!t)continue;f=new File([f],f.name,{type:t})}if(f.size>MAXFILE){grossi++;continue}nuovi.push({file:f,u:URL.createObjectURL(f)})}if(grossi)avviso(grossi===1?'Un video è troppo grande (più di 40 MB): l’ho lasciato fuori.':`${grossi} video sono troppo grandi (più di 40 MB): li ho lasciati fuori.`,5000)}
+function metti(l){let grossi=0;for(let f of l){if(!/^(image|video)\//.test(f.type)){const t=TIPI[(f.name.split('.').pop()||'').toLowerCase()];if(!t)continue;f=new File([f],f.name,{type:t})}if(f.size>MAXFILE){grossi++;continue}const o={file:f,u:URL.createObjectURL(f)};nuovi.push(o);avanti(o).catch(()=>{})}if(grossi)avviso(grossi===1?'Un video è troppo grande (più di 40 MB): l’ho lasciato fuori.':`${grossi} video sono troppo grandi (più di 40 MB): li ho lasciati fuori.`,5000)}
 /* immagini mandate dalla galleria del telefono con Condividi: le mette da parte sw.js, qui si ritirano */
 async function ritira(){
   try{const c=await caches.open('raf-arrivi'),k=await c.keys(),l=[];for(const x of k){const s=await c.match(x),b=await s.blob();l.push(new File([b],decodeURIComponent(s.headers.get('X-Nome')||'immagine'),{type:s.headers.get('Content-Type')||''}));await c.delete(x)}
     if(l.length){metti(l);if(pronto&&rotta.v==='aggiungi')disegna(true)}}catch(e){}
+}
+/* il caricamento comincia appena scelte, mentre si decide l'album: "Carica" poi deve solo registrarle */
+let posti=3;const coda3=[];
+const posto=f=>new Promise((s,n)=>{const via=()=>{posti--;f().then(s,n).finally(()=>{posti++;coda3.shift()?.()})};posti>0?via():coda3.push(via)});
+const manda=async b=>{for(let g=0;;)try{return await caricaBlob(b)}catch(e){if(++g>2||e.st===401||e.st===404)throw e;await attesa(1500*g)}};
+function avanti(o){
+  if(o.via)return o.via;
+  return o.via=posto(async()=>{
+    if(o.tolta)return null;
+    let r;try{r=o.r=o.r||await prepara(o)}catch(e){return{rotta:1}}
+    while(!pronto&&chiave)await attesa(200);
+    if(trova(r.i))return{r};
+    const[s,m]=await Promise.all([manda(r.b),r.m?manda(r.m):null]);
+    metteDaParte(s,r.b.type?r.b:new Blob([r.b],{type:TIPI[r.e]}),'raf-grandi');if(m)metteDaParte(m,r.m,'raf-mini');
+    return{r,s,m};
+  }).catch(e=>{o.via=null;throw e});
 }
 const carImg=u=>new Promise((s,n)=>{const m=new Image;m.onload=()=>s(m);m.onerror=()=>n(new Error('img'));m.src=u});
 const tela=(f,w,h,W,H)=>{const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';g.drawImage(f,0,0,w,h,0,0,W,H);return c};
@@ -317,18 +345,15 @@ async function carica(){
   const l=nuovi.slice(),a=nuovoA,velo=document.createElement('div');velo.className='velo';velo.innerHTML='<div role="status"><div class="gira"></div><h2 style="margin-top:18px">Carico le immagini</h2><p id="qta"></p><p style="margin-top:8px">Tieni aperta questa pagina</p></div>';document.body.append(velo);
   const dillo=n=>$('#qta').textContent=`${n} di ${l.length}`;let voci=[],ops=[],doppie=0,rotte=0,fatte=0,q=Math.floor(Date.now()/1000);const visti=new Set;
   try{
-    let pros=0,finite=0;dillo(1);
-    const una=async n=>{let r;
-      try{r=await prepara(l[n])}catch(e){rotte++;return}
-      const c=trova(r.i);if(visti.has(r.i)||c&&!c.t){doppie++;return}visti.add(r.i);
-      if(c){ops.push({i:r.i,k:'t',x:null});fatte++;return}
-      const manda=async b=>{for(let g=0;;)try{return await caricaBlob(b)}catch(e){if(++g>2||e.st===401||e.st===404)throw e;await attesa(1500*g)}};
-      const [s,m]=await Promise.all([manda(r.b),r.m?manda(r.m):null]);
-      voci.push({path:`${a}/${r.i}.${r.e}`,sha:s,b:r.b.size});if(m)voci.push({path:`mini/${r.i}.jpg`,sha:m,b:r.m.size});
+    let finite=0;dillo(1);
+    const esiti=await Promise.all(l.map(o=>avanti(o).then(x=>{finite++;dillo(Math.min(l.length,finite+1));return x})));
+    for(let n=0;n<l.length;n++){const x=esiti[n];if(!x)continue;if(x.rotta){rotte++;continue}
+      const r=x.r,c=trova(r.i);if(visti.has(r.i)||c&&!c.t){doppie++;continue}visti.add(r.i);
+      if(c){ops.push({i:r.i,k:'t',x:null});fatte++;continue}
+      if(!x.s){const[s,m]=await Promise.all([manda(r.b),r.m?manda(r.m):null]);x.s=s;x.m=m}
+      voci.push({path:`${a}/${r.i}.${r.e}`,sha:x.s,b:r.b.size});if(x.m)voci.push({path:`mini/${r.i}.jpg`,sha:x.m,b:r.m.size});
       ops.push({i:r.i,k:'q',x:q-n});if(r.d)ops.push({i:r.i,k:'d',x:r.d});fatte++;
-    };
-    /* tre alla volta */
-    await Promise.all([0,1,2].map(async()=>{while(pros<l.length){await una(pros++);finite++;dillo(Math.min(l.length,finite+1))}}));
+    }
     if(ops.length){await salva(voci,ops,`Aggiunte ${fatte} in ${a}`);imposta()}
     nuovi.forEach(f=>URL.revokeObjectURL(f.u));nuovi=[];nuovoA='';velo.remove();
     let t=fatte?(fatte===1?'Caricata!':`Caricate ${fatte}!`):'';if(doppie)t+=(t?' ':'')+(doppie===1?'Una c’era già.':`${doppie} c’erano già.`);if(rotte)t+=(t?' ':'')+(rotte===1?'Una non si apre, l’ho saltata.':`${rotte} non si aprono, le ho saltate.`);
@@ -405,7 +430,7 @@ document.addEventListener('click',async e=>{
   else if('audio'in d){const v=$('video');v.muted=!v.muted;b.innerHTML=I(v.muted?'mut':'son',28)}
   else if('riprova'in d)disegna(true);
   else if('ricarica'in d)location.reload();
-  else if(d.toglinuovo){URL.revokeObjectURL(nuovi[d.toglinuovo].u);nuovi.splice(d.toglinuovo,1);disegna(true)}
+  else if(d.toglinuovo){nuovi[d.toglinuovo].tolta=1;URL.revokeObjectURL(nuovi[d.toglinuovo].u);nuovi.splice(d.toglinuovo,1);disegna(true)}
   else if(d.inalbum){nuovoA=d.inalbum;disegna(true)}
   else if('carica'in d)carica();
   else if('zip'in d)scaricaTutto();
