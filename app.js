@@ -2,7 +2,7 @@
 /* ============ IMPOSTAZIONI ============ */
 const PROPRIETARIO='Fabio6670', ARCHIVIO='immagini-archivio', RAMO='main';
 const LIMITE=1024*1024*1024, AVVISO=800*1024*1024, MAXFILE=40*1024*1024;
-const ADMIN=!!window.ADMIN, VERSIONE=6; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
+const ADMIN=!!window.ADMIN, VERSIONE=7; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
 const ALBUM=[
  {k:'buongiorno',n:'Buongiorno',bk:'radial-gradient(#fff8 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff8 4px,#0000 4.5px) 11px 11px/22px 22px,#f0c56b',c:'#7d4c12',p:'#f0be5a'},
  {k:'buonanotte',n:'Buonanotte',bk:'radial-gradient(#fff7 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff7 4px,#0000 4.5px) 11px 11px/22px 22px,#dd9c9c',c:'#7e3030',p:'#e58c93'},
@@ -373,7 +373,7 @@ async function linkRaffaella(){
 function pagChiave(msg=''){
   app().className='';app().innerHTML=dec('w-salvia',-110,-70,430,340,.55)+dec('w-rosa',185,40,350,340,.55)+dec('puntini',0,0,412,520)+`<div style="padding:90px 26px 0;text-align:center;position:relative"><img src="img/dai.webp" width="96" height="96" alt=""><h1 style="font-size:36px;margin:18px 0 10px">Ciao!</h1><p style="font-size:20px">${msg||(ADMIN?'Incolla qui la chiave dell’archivio. La chiede solo la prima volta.':'Per entrare tocca il link che ti ha mandato Fabrizio.')}</p>
   <form style="margin-top:26px"${ADMIN||msg?'':' hidden'}><input class="campo" type="password" name="k" autocomplete="off" aria-label="Chiave" placeholder="Chiave"><button class="b sal" style="margin-top:16px;width:100%">Entra</button></form>${ADMIN||msg?'':'<button data-hochiave style="margin-top:44px;text-decoration:underline;font-size:16px;padding:10px">Ho la chiave</button>'}</div>`;
-  $('form').onsubmit=e=>{e.preventDefault();const k=e.target.k.value.trim();if(k)entra(k)};
+  $('form').onsubmit=e=>{e.preventDefault();let k=e.target.k.value.trim();const m=k.match(/chiave=([^&\s]+)/);/* va bene anche il link intero */if(m)k=decodeURIComponent(m[1]);if(k)entra(k)};
 }
 async function entra(k){
   if(k){chiave=k;app().innerHTML='<div style="padding-top:42vh"><div class="gira"></div></div>'}
