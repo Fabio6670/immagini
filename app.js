@@ -2,7 +2,7 @@
 /* ============ IMPOSTAZIONI ============ */
 const PROPRIETARIO='Fabio6670', ARCHIVIO='immagini-archivio', RAMO='main';
 const LIMITE=1024*1024*1024, AVVISO=800*1024*1024, MAXFILE=40*1024*1024;
-const ADMIN=!!window.ADMIN, VERSIONE=11; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
+const ADMIN=!!window.ADMIN, VERSIONE=12; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
 const ALBUM=[
  {k:'buongiorno',n:'Buongiorno',bk:'radial-gradient(#fff8 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff8 4px,#0000 4.5px) 11px 11px/22px 22px,#f0c56b',c:'#7d4c12',p:'#f0be5a'},
  {k:'buonanotte',n:'Buonanotte',bk:'radial-gradient(#fff7 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff7 4px,#0000 4.5px) 11px 11px/22px 22px,#dd9c9c',c:'#7e3030',p:'#e58c93'},
@@ -209,7 +209,7 @@ function pagFoto(){
   <div style="padding:14px 20px calc(26px + var(--sb));position:relative"><button class="b sal" data-condividi="${x.i}" disabled style="width:100%;font-size:28px;padding:22px;border-radius:26px">${I('inv',34)}Condividi</button><p id="mandata" style="text-align:center;margin-top:14px;font-weight:600;font-size:17px;min-height:26px">${mandata(x)}</p></div>`;
   const sc=$('.scena'),io=rotta.k;fotoFile=null;
   url(x,true).then(m=>{if(rotta.k===io&&!fotoFile){sc.innerHTML=`<div class="foto"><i class="nastro"></i><img src="${m.u}" alt=""></div>`;misura(sc)}}).catch(()=>{});
-  url(x).then(r=>{if(rotta.k!==io)return;fotoFile=r.b;sc.innerHTML=`<div class="foto${$('.foto',sc)?'':' fade'}"><i class="nastro"></i>${x.video?`<video src="${r.u}" playsinline loop autoplay muted></video>`:`<img src="${r.u}" alt="">`}${x.video?`<button class="rd" data-audio style="position:absolute;right:16px;bottom:16px" aria-label="Accendi o spegni il suono">${I('mut',28)}</button>`:''}</div>`;misura(sc);$('[data-condividi]').disabled=false;const vd=$('video',sc);if(vd){vd.muted=true;vd.play().catch(()=>{})}
+  url(x).then(r=>{if(rotta.k!==io)return;fotoFile=r.b;sc.innerHTML=`<div class="foto${$('.foto',sc)?'':' fade'}"><i class="nastro"></i>${x.video?`<video src="${r.u}" playsinline loop autoplay muted></video>`:`<img src="${r.u}" alt="">`}${x.video?`<button class="rd" data-audio style="position:absolute;right:16px;bottom:16px" aria-label="Accendi o spegni il suono">${I('mut',28)}</button>`:''}</div>`;misura(sc);$('[data-condividi]').disabled=false;const vd=$('video',sc);if(vd){vd.muted=true;vd.play().catch(()=>{});if(!mini[x.i])rimedia(x,vd)}
     for(const d of[1,-1]){const y=l[n+d];if(n>=0&&y&&!y.video)url(y).catch(()=>{})}
   }).catch(e=>{if(rotta.k===io)sc.innerHTML=`<p style="text-align:center;font-weight:600;position:relative">${e.st===0?'Non c’è internet.':'Non riesco ad aprirla.'}<br><button class="b" data-riprova style="margin-top:16px">Riprova</button></p>`});
   let x0=null,y0;const passa=d=>{const y=l[n+d];if(n<0||!y)return;const k=`foto/${rotta.a}/${y.i}`;history.replaceState({n:passi},'','#'+k);disegna()};
@@ -327,18 +327,33 @@ function avanti(o){
 const carImg=u=>new Promise((s,n)=>{const m=new Image;m.onload=()=>s(m);m.onerror=()=>n(new Error('img'));m.src=u});
 const tela=(f,w,h,W,H)=>{const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.imageSmoothingQuality='high';g.drawImage(f,0,0,w,h,0,0,W,H);return c};
 const inJpg=(c,q)=>new Promise((s,n)=>c.toBlob(b=>b?s(b):n(new Error('jpg')),'image/jpeg',q));
+const nera=(f,w,h)=>{const c=tela(f,w,h,24,24),p=c.getContext('2d').getImageData(0,0,24,24).data;let s=0;for(let i=0;i<p.length;i+=4)s+=p[i]+p[i+1]+p[i+2];return s/(p.length/4*3)<9};
+const miniDa=(f,w,h)=>{const k=Math.min(1,480/Math.min(w,h)),W=Math.round(w*k),H=Math.min(Math.round(h*k),720);return inJpg(tela(f,w,Math.min(h,H/k),W,H),.8)};
+/* un video rimasto senza miniatura la riceve la prima volta che lo si guarda */
+async function rimedia(x,v){try{await attesa(1800);if(mini[x.i]||!v.isConnected||!v.videoWidth||nera(v,v.videoWidth,v.videoHeight))return;const m=await miniDa(v,v.videoWidth,v.videoHeight),s=await caricaBlob(m);await salva([{path:`mini/${x.i}.jpg`,sha:s,b:m.size}],[],'Miniatura');imposta()}catch(e){}}
 async function prepara({file,u}){
   const dati=await file.arrayBuffer(),i=[...new Uint8Array(await crypto.subtle.digest('SHA-256',dati))].slice(0,8).map(b=>b.toString(16).padStart(2,'0')).join('');
   const video=file.type.startsWith('video');let e,b=file,w,h,f,d;
   if(video){
     e={'video/mp4':'mp4','video/quicktime':'mov','video/webm':'webm'}[file.type]||'mp4';
-    f=document.createElement('video');f.muted=true;f.playsInline=true;f.preload='auto';f.src=u;
-    try{await Promise.race([new Promise((s,n)=>{f.onloadeddata=s;f.onerror=n;f.load()}),attesa(9000).then(()=>{throw 0})]);d=Math.round(f.duration*10)/10;await Promise.race([new Promise(s=>{f.onseeked=s;f.currentTime=Math.min(f.duration*.5,8)}),attesa(5000)]);w=f.videoWidth;h=f.videoHeight}catch(_){w=0}
+    f=document.createElement('video');f.muted=true;f.playsInline=true;f.preload='auto';f.style.cssText='position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none';document.body.append(f);f.src=u;
+    try{await Promise.race([new Promise((s,n)=>{f.onloadeddata=s;f.onerror=n;f.load()}),attesa(9000).then(()=>{throw 0})]);d=Math.round(f.duration*10)/10;w=f.videoWidth;h=f.videoHeight;
+      /* certi telefoni danno il fotogramma in ritardo e la miniatura viene nera: si controlla e si riprova */
+      let bene=false;
+      for(const[k,gira]of[[.4,0],[.4,1],[.6,1],[.2,1],[.8,1]]){
+        await Promise.race([new Promise(s=>{f.onseeked=s;f.currentTime=Math.min(f.duration*k,20)}),attesa(4000)]);
+        if(gira){await Promise.race([f.play().catch(()=>{}),attesa(1500)]);await attesa(450);f.pause()}
+        await Promise.race([new Promise(s=>f.requestVideoFrameCallback?f.requestVideoFrameCallback(s):setTimeout(s,120)),attesa(350)]);
+        if(!nera(f,w,h)){bene=true;break}
+      }
+      if(!bene)w=0;
+    }catch(_){w=0}
   }else{
     f=await carImg(u);w=f.naturalWidth;h=f.naturalHeight;e={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'}[file.type];
     if(e!=='gif'&&(!e||file.size>600*1024||Math.max(w,h)>2200)){const k=Math.min(1,2000/Math.max(w,h)),n=await inJpg(tela(f,w,h,Math.round(w*k),Math.round(h*k)),.9);if(!e||n.size<file.size){b=n;e='jpg'}}
   }
-  let m=null;if(w){const k=Math.min(1,480/Math.min(w,h)),W=Math.round(w*k),H=Math.min(Math.round(h*k),720);m=await inJpg(tela(f,w,Math.min(h,H/k),W,H),.8)}
+  const m=w?await miniDa(f,w,h):null;
+  if(video)f.remove();
   return{i,e,b,m,d};
 }
 async function carica(){
