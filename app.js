@@ -13,7 +13,7 @@ const album=k=>ALBUM.find(a=>a.k===k);
 /* ============ ATTREZZI ============ */
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const P={casa:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',cuo:'<path d="M12 20s-8-5-8-11a4.3 4.3 0 0 1 8-2 4.3 4.3 0 0 1 8 2c0 6-8 11-8 11z"/>',pla:'<path d="M8 5l11 7-11 7z"/>',piu:'<path d="M12 5v14M5 12h14"/>',ind:'<path d="M15 5l-7 7 7 7"/>',ok:'<path d="M5 12l5 5 9-10"/>',su:'<path d="M12 19V6M6 11l6-6 6 6"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',inv:'<path d="M4 12l16-8-6 16-3-6z"/>',gri:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',ces:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',giu:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',son:'<path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6"/>',mut:'<path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/>'};
+const P={casa:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',cuo:'<path d="M12 20s-8-5-8-11a4.3 4.3 0 0 1 8-2 4.3 4.3 0 0 1 8 2c0 6-8 11-8 11z"/>',pla:'<path d="M8 5l11 7-11 7z"/>',piu:'<path d="M12 5v14M5 12h14"/>',ind:'<path d="M15 5l-7 7 7 7"/>',ok:'<path d="M5 12l5 5 9-10"/>',su:'<path d="M12 19V6M6 11l6-6 6 6"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',inv:'<path d="M4 12l16-8-6 16-3-6z"/>',gri:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',ces:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>',pun:'<path d="M5 12h.01M12 12h.01M19 12h.01"/>',giu:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',son:'<path d="M4 10v4h4l5 4V6L8 10zM16.500 9a4 4 0 0 1 0 6"/>',mut:'<path d="M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4"/>'};
 const I=(n,s=24,w,pieno)=>`<svg class="ic${pieno?' pieno':''}" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"${w?` style="stroke-width:${w}"`:''}>${P[n]}</svg>`;
 const dec=(f,x,y,w,h,o=1,r=0)=>`<i class="d" style="${x<0||x<206?'left:'+x+'px':'right:'+(412-x-w)+'px'};top:${y}px;width:${w}px;height:${h}px;opacity:${o};transform:rotate(${r}deg);background-image:url(img/${f}.webp)"></i>`;
 const mem={leggi(k,v=null){try{const x=localStorage.getItem('raf.'+k);return x===null?v:JSON.parse(x)}catch(e){return v}},scrivi(k,v){try{localStorage.setItem('raf.'+k,JSON.stringify(v))}catch(e){}},togli(k){try{localStorage.removeItem('raf.'+k)}catch(e){}}};
@@ -62,21 +62,27 @@ async function leggi(comm){
   st.v=st.v||{};
   return{comm,albero:t.tree,radice:c.tree.sha,st};
 }
-async function aggiorna(){const r=await leggi(await testa());componi(r.albero,r.st);mem.scrivi('ultimo',{albero:r.albero.map(({path,type,sha,size})=>({path,type,sha,size})),st:r.st});pronto=true}
+/* "noto" e' l'ultima situazione conosciuta dell'archivio: evita di rileggerlo prima di ogni scrittura.
+   Se intanto e' cambiato da un altro telefono GitHub rifiuta la scrittura (422) e allora si rilegge. */
+let noto=null;
+const imposta=()=>{componi(noto.albero,noto.st);mem.scrivi('ultimo',{albero:noto.albero.map(({path,type,sha,size})=>({path,type,sha,size})),st:noto.st});pronto=true};
+async function aggiorna(){noto=await leggi(await testa());imposta()}
 let fila=Promise.resolve();
 const inFila=f=>{const p=fila.then(f,f);fila=p.catch(()=>{});return p};
 /* una sola scrittura per volta; se nel frattempo l'archivio e' cambiato si rilegge e si riprova */
 const salva=(voci,ops,msg)=>inFila(async()=>{
   for(let g=0;;g++){
-    const r=await leggi(await testa());const st=applica(r.st,ops);
+    const r=g===0&&noto||await leggi(await testa());const st=applica(JSON.parse(JSON.stringify(r.st)),ops);
     const tree=[...voci.map(v=>({path:v.path,mode:'100644',type:'blob',sha:v.sha}))];
     tree.push({path:'stato.json',mode:'100644',type:'blob',content:JSON.stringify(st)});
     try{
       const t=await gh('git/trees',{metodo:'POST',corpo:{base_tree:r.radice,tree}});
       const c=await gh('git/commits',{metodo:'POST',corpo:{message:msg,tree:t.sha,parents:[r.comm]}});
       await gh('git/refs/heads/'+RAMO,{metodo:'PATCH',corpo:{sha:c.sha,force:false}});
+      const via=new Set(voci.map(v=>v.path));
+      noto={comm:c.sha,radice:t.sha,st,albero:r.albero.filter(f=>!via.has(f.path)).concat(voci.filter(v=>v.sha).map(v=>({path:v.path,type:'blob',sha:v.sha,size:v.b})))};
       return;
-    }catch(e){if(g<4&&(e.st===422||e.st===409)){await attesa(400*(g+1));continue}throw e}
+    }catch(e){noto=null;if(g<4&&(e.st===422||e.st===409)){await attesa(400*(g+1));continue}throw e}
   }
 });
 let tCoda;
@@ -126,7 +132,7 @@ let passi=history.state?.n||0;try{history.scrollRestoration='manual'}catch(e){}
 function vai(k){ricorda();history.pushState({n:++passi},'','#'+k);disegna()}
 function sostituisci(k){ricorda();history.replaceState({n:passi},'','#'+k);disegna()}
 function torna(){passi>0?history.back():sostituisci('')}
-addEventListener('popstate',()=>{const m=location.hash.match(/^#chiave=(.+)$/);if(m)return location.reload();ricorda();passi=history.state?.n||0;disegna()});
+addEventListener('popstate',()=>{$('.velo [data-no]')?.closest('.velo').remove();const m=location.hash.match(/^#chiave=(.+)$/);if(m)return location.reload();ricorda();passi=history.state?.n||0;disegna()});
 let chiusa=()=>{};
 const ricorda=()=>{if(rotta.k!==undefined)punti[rotta.k]=punti.adesso||0};
 addEventListener('scroll',()=>{punti.adesso=scrollY;$('.su')?.classList.toggle('si',scrollY>500)},{passive:true});
@@ -186,7 +192,7 @@ function pagFoto(){
   if(!x)return sostituisci('');
   const n=l.findIndex(y=>y.i===x.i);const titolo=rotta.a==='preferiti'?'Preferiti':rotta.a==='tutte'?'Tutte':album(x.a).n;
   app().className='piena';
-  app().innerHTML=dec('w-oro',-90,120,380,420,.5)+dec('w-salvia',140,-60,380,330,.55)+dec('w-rosa',130,480,400,300,.55)+dec('puntini',0,0,412,520)+`<div class="top">${indietro}<b>${titolo}</b><button class="rd" data-cuore="${x.i}" style="color:#b84a4a" aria-label="${x.f?'Togli dai preferiti':'Metti nei preferiti'}" aria-pressed="${!!x.f}">${I('cuo',30,0,x.f)}</button></div>
+  app().innerHTML=dec('w-oro',-90,120,380,420,.5)+dec('w-salvia',140,-60,380,330,.55)+dec('w-rosa',130,480,400,300,.55)+dec('puntini',0,0,412,520)+`<div class="top">${indietro}<b>${titolo}</b><div style="display:flex;gap:9px"><button class="rd" data-altro="${x.i}" aria-label="Sposta o togli">${I('pun',30,4.5)}</button><button class="rd" data-cuore="${x.i}" style="color:#b84a4a" aria-label="${x.f?'Togli dai preferiti':'Metti nei preferiti'}" aria-pressed="${!!x.f}">${I('cuo',30,0,x.f)}</button></div></div>
   <div class="scena"><div class="gira"></div></div>
   <p id="sottofoto" style="text-align:center;font-weight:600;position:relative;min-height:26px">${n>=0&&l.length>1?`${n+1} di ${l.length}, scorri con il dito`:''}</p>
   <div style="padding:14px 20px calc(26px + var(--sb));position:relative"><button class="b sal" data-condividi="${x.i}" disabled style="width:100%;font-size:28px;padding:22px;border-radius:26px">${I('inv',34)}Condividi</button><p id="mandata" style="text-align:center;margin-top:14px;font-weight:600;font-size:17px;min-height:26px">${mandata(x)}</p></div>`;
@@ -199,6 +205,16 @@ function pagFoto(){
   sc.ontouchend=e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.4)passa(dx<0?1:-1)};
   const tasti=e=>{if(e.key==='ArrowRight')passa(1);if(e.key==='ArrowLeft')passa(-1)};addEventListener('keydown',tasti);const rm=()=>misura(sc);addEventListener('resize',rm);
   chiusa=()=>{removeEventListener('keydown',tasti);removeEventListener('resize',rm)};
+}
+/* tre puntini: sposta in un altro album oppure metti nel cestino */
+function altro(x){
+  const d=document.createElement('div'),che=x.video?'questo video':'questa immagine';d.className='velo';
+  d.innerHTML=`<div role="dialog" aria-modal="true" aria-label="Sposta o togli"><h2>Sposta ${che}</h2><p style="margin-bottom:16px">Adesso è in <b>${album(x.a).n}</b>. Dove la metto?</p>${ALBUM.filter(a=>a.k!==x.a).map(a=>`<button class="b bia" data-in="${a.k}" style="width:100%;margin-bottom:13px;font-size:20px;padding:13px">${a.n}</button>`).join('')}<div style="border-top:3px dashed #8aa596;margin:9px 0 20px"></div><button class="b" data-via style="width:100%;font-size:18px;padding:13px">${I('ces',24)}Metti nel cestino</button><button data-no style="margin-top:14px;padding:10px 24px;font-weight:700;font-size:19px">Annulla</button></div>`;
+  d.onclick=async e=>{const b=e.target.closest('button');if(!b&&e.target!==d)return;d.remove();if(!b||'no'in b.dataset)return;
+    if('via'in b.dataset){if(!await chiedi('Metto nel cestino?','Se ci ripensi si riprende da Tutte, poi Cestino.','Metti'))return;segna(x.i,'t',Math.floor(Date.now()/1000));svuotaCoda();torna();avviso('Fatto. È nel Cestino, dentro Tutte.',4000);return}
+    const n=b.dataset.in;avviso('La sposto…',60000);
+    try{await salva([{path:x.p.replace(/^[^/]+/,n),sha:x.sha,b:x.b},{path:x.p,sha:null}],[],`Spostata in ${n}`);imposta();if(rotta.v==='foto'&&rotta.i===x.i){if(album(rotta.a))sostituisci(`foto/${n}/${x.i}`);else disegna(true)}avviso('Fatto: ora è in '+album(n).n)}catch(e){spiega(e)}};
+  document.body.append(d);
 }
 const mandata=x=>x.s?`<button data-nonmandata="${x.i}" style="background:#6f8f7e;color:#fff;border-radius:12px;padding:3px 13px;display:inline-flex;gap:7px;align-items:center">${I('ok',19,3.5)}Già mandata</button>`:'Dopo l’invio compare il segno “Già mandata”';
 /* la foto resta tutta dentro lo schermo, senza tagli */
@@ -261,7 +277,7 @@ async function elimina(){
   const l=[...scelti].map(trova).filter(Boolean);if(!await chiedi(`Elimino per sempre ${quante(l.length)}?`,'Non si potranno più recuperare dal sito.','Elimina'))return;
   avviso('Un momento…',60000);
   try{const voci=[],ops=[];for(const x of l){voci.push({path:x.p,sha:null});if(mini[x.i])voci.push({path:`mini/${x.i}.jpg`,sha:null});for(const k of['f','s','t','d','q'])ops.push({i:x.i,k,x:null})}
-    await svuotaCoda();await salva(voci,ops,'Eliminate dal cestino');await aggiorna();scelti.clear();sceglie=false;disegna(true);avviso('Eliminate.')}catch(e){spiega(e)}
+    await svuotaCoda();await salva(voci,ops,'Eliminate dal cestino');imposta();scelti.clear();sceglie=false;disegna(true);avviso('Eliminate.')}catch(e){spiega(e)}
 }
 /* --- aggiungi --- */
 let nuovi=[],nuovoA='';
@@ -301,14 +317,19 @@ async function carica(){
   const l=nuovi.slice(),a=nuovoA,velo=document.createElement('div');velo.className='velo';velo.innerHTML='<div role="status"><div class="gira"></div><h2 style="margin-top:18px">Carico le immagini</h2><p id="qta"></p><p style="margin-top:8px">Tieni aperta questa pagina</p></div>';document.body.append(velo);
   const dillo=n=>$('#qta').textContent=`${n} di ${l.length}`;let voci=[],ops=[],doppie=0,rotte=0,fatte=0,q=Math.floor(Date.now()/1000);const visti=new Set;
   try{
-    for(let n=0;n<l.length;n++){dillo(n+1);let r;
-      try{r=await prepara(l[n])}catch(e){rotte++;continue}
-      const c=trova(r.i);if(visti.has(r.i)||c&&!c.t){doppie++;continue}visti.add(r.i);
-      if(c){ops.push({i:r.i,k:'t',x:null});fatte++;continue}
-      let g=0;for(;;)try{voci.push({path:`${a}/${r.i}.${r.e}`,sha:await caricaBlob(r.b)});if(r.m)voci.push({path:`mini/${r.i}.jpg`,sha:await caricaBlob(r.m)});break}catch(e){if(++g>2||e.st===401||e.st===404)throw e;await attesa(1500*g)}
+    let pros=0,finite=0;dillo(1);
+    const una=async n=>{let r;
+      try{r=await prepara(l[n])}catch(e){rotte++;return}
+      const c=trova(r.i);if(visti.has(r.i)||c&&!c.t){doppie++;return}visti.add(r.i);
+      if(c){ops.push({i:r.i,k:'t',x:null});fatte++;return}
+      const manda=async b=>{for(let g=0;;)try{return await caricaBlob(b)}catch(e){if(++g>2||e.st===401||e.st===404)throw e;await attesa(1500*g)}};
+      const [s,m]=await Promise.all([manda(r.b),r.m?manda(r.m):null]);
+      voci.push({path:`${a}/${r.i}.${r.e}`,sha:s,b:r.b.size});if(m)voci.push({path:`mini/${r.i}.jpg`,sha:m,b:r.m.size});
       ops.push({i:r.i,k:'q',x:q-n});if(r.d)ops.push({i:r.i,k:'d',x:r.d});fatte++;
-    }
-    if(ops.length){await salva(voci,ops,`Aggiunte ${fatte} in ${a}`);await aggiorna()}
+    };
+    /* tre alla volta */
+    await Promise.all([0,1,2].map(async()=>{while(pros<l.length){await una(pros++);finite++;dillo(Math.min(l.length,finite+1))}}));
+    if(ops.length){await salva(voci,ops,`Aggiunte ${fatte} in ${a}`);imposta()}
     nuovi.forEach(f=>URL.revokeObjectURL(f.u));nuovi=[];nuovoA='';velo.remove();
     let t=fatte?(fatte===1?'Caricata!':`Caricate ${fatte}!`):'';if(doppie)t+=(t?' ':'')+(doppie===1?'Una c’era già.':`${doppie} c’erano già.`);if(rotte)t+=(t?' ':'')+(rotte===1?'Una non si apre, l’ho saltata.':`${rotte} non si aprono, le ho saltate.`);
     avviso(t,4500);punti['album/'+a]=0;filtro='tutto';sostituisci('album/'+a);
@@ -317,7 +338,7 @@ async function carica(){
 function spiega(e){avviso(e.st===0?'Non c’è internet. Riprova quando torna.':e.st===401||e.st===403?'La chiave non funziona più: dillo a Fabrizio.':e.st===404?'Non trovo l’archivio: dillo a Fabrizio.':'Qualcosa non ha funzionato. Riprova tra un momento.',5500)}
 
 /* ============ SOLO PER FABRIZIO ============ */
-const pannello=()=>`<section id="fab" style="margin:26px 18px 0;padding:24px 20px;border-radius:24px;background:#fff;border:3px dashed #8aa596;position:relative"><h2 style="font-size:26px">Per Fabrizio</h2><p style="margin:6px 0 18px">Questa parte la vedi solo tu.</p><button class="b sal" data-zip style="width:100%">${I('giu',28)}Scarica tutto</button><p id="zipdet" style="margin-top:14px;font-weight:600">${(()=>{const d=mem.leggi('copia');return d?`Ultima copia: ${new Date(d).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'})}`:'Non hai ancora fatto la copia.'})()}</p><button class="b bia" data-linkraf style="width:100%;margin-top:14px;font-size:18px">Manda il link a Raffaella</button></section>`;
+const pannello=()=>`<section id="fab" style="margin:26px 18px 0;padding:24px 20px;border-radius:24px;background:#fff;border:3px dashed #8aa596;position:relative"><h2 style="font-size:26px">Per Fabrizio</h2><p style="margin:6px 0 18px">Questa parte la vedi solo tu. Versione 5</p><button class="b sal" data-zip style="width:100%">${I('giu',28)}Scarica tutto</button><p id="zipdet" style="margin-top:14px;font-weight:600">${(()=>{const d=mem.leggi('copia');return d?`Ultima copia: ${new Date(d).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'})}`:'Non hai ancora fatto la copia.'})()}</p><button class="b bia" data-linkraf style="width:100%;margin-top:14px;font-size:18px">Manda il link a Raffaella</button></section>`;
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^c>>>1:c>>>1;t[n]=c>>>0}return t})();
 function zip(file){ /* zip semplice, senza comprimere: le immagini lo sono gia' */
   const pz=[],ind=[];let off=0;const en=new TextEncoder;
@@ -378,6 +399,7 @@ document.addEventListener('click',async e=>{
   else if('ripristina'in d)spostaCestino(false);
   else if('elimina'in d)elimina();
   else if(d.cuore){const x=trova(d.cuore);segna(x.i,'f',x.f?0:1);const y=trova(d.cuore);b.innerHTML=I('cuo',30,0,y.f);b.setAttribute('aria-pressed',!!y.f);avviso(y.f?'Messa nei Preferiti':'Tolta dai Preferiti',1600)}
+  else if(d.altro)altro(trova(d.altro));
   else if(d.condividi){const x=trova(d.condividi);if(await condividi(x,fotoFile)&&$('#mandata'))$('#mandata').innerHTML=mandata(trova(x.i))}
   else if(d.nonmandata){if(await chiedi('Tolgo il segno “Già mandata”?','L’immagine resta al suo posto.','Togli')){segna(d.nonmandata,'s',0);$('#mandata').innerHTML=mandata(trova(d.nonmandata))}}
   else if('audio'in d){const v=$('video');v.muted=!v.muted;b.innerHTML=I(v.muted?'mut':'son',28)}
