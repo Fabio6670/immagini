@@ -2,7 +2,7 @@
 /* ============ IMPOSTAZIONI ============ */
 const PROPRIETARIO='Fabio6670', ARCHIVIO='immagini-archivio', RAMO='main';
 const LIMITE=1024*1024*1024, AVVISO=800*1024*1024, MAXFILE=40*1024*1024;
-const ADMIN=!!window.ADMIN, VERSIONE=9; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
+const ADMIN=!!window.ADMIN, VERSIONE=10; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
 const ALBUM=[
  {k:'buongiorno',n:'Buongiorno',bk:'radial-gradient(#fff8 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff8 4px,#0000 4.5px) 11px 11px/22px 22px,#f0c56b',c:'#7d4c12',p:'#f0be5a'},
  {k:'buonanotte',n:'Buonanotte',bk:'radial-gradient(#fff7 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff7 4px,#0000 4.5px) 11px 11px/22px 22px,#dd9c9c',c:'#7e3030',p:'#e58c93'},

@@ -9,25 +9,25 @@
  "theme_color": "#fdf7ec",
  "icons": [
   {
-   "src": "../icona3d-f-192.png",
+   "src": "../icona3d-b-192.png",
    "sizes": "192x192",
    "type": "image/png",
    "purpose": "any"
   },
   {
-   "src": "../icona3d-f-piena-192.png",
+   "src": "../icona3d-b-piena-192.png",
    "sizes": "192x192",
    "type": "image/png",
    "purpose": "maskable"
   },
   {
-   "src": "../icona3d-f-512.png",
+   "src": "../icona3d-b-512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "any"
   },
   {
-   "src": "../icona3d-f-piena-512.png",
+   "src": "../icona3d-b-piena-512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"
