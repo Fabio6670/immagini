@@ -2,7 +2,7 @@
 /* ============ IMPOSTAZIONI ============ */
 const PROPRIETARIO='Fabio6670', ARCHIVIO='immagini-archivio', RAMO='main';
 const LIMITE=1024*1024*1024, AVVISO=800*1024*1024, MAXFILE=40*1024*1024;
-const ADMIN=!!window.ADMIN, VERSIONE=14; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
+const ADMIN=!!window.ADMIN, VERSIONE=15; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
 const ALBUM=[
  {k:'buongiorno',n:'Buongiorno',bk:'radial-gradient(#fff8 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff8 4px,#0000 4.5px) 11px 11px/22px 22px,#f0c56b',c:'#7d4c12',p:'#f0be5a'},
  {k:'buonanotte',n:'Buonanotte',bk:'radial-gradient(#fff7 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff7 4px,#0000 4.5px) 11px 11px/22px 22px,#dd9c9c',c:'#7e3030',p:'#e58c93'},
@@ -380,14 +380,23 @@ async function prepara({file,u}){
   if(video)f.remove();
   return{i,e,b,m,d};
 }
+/* le immagini che c'erano gia': si fanno vedere, con l'album in cui sono, e si aprono con un tocco */
+function ceGia(l){
+  if(!l.length)return;const d=document.createElement('div');d.className='velo';
+  d.innerHTML=`<div role="dialog" aria-modal="true" aria-label="C’erano già"><h2>${l.length===1?'Questa c’era già':'Queste c’erano già'}</h2><p style="margin-bottom:16px">Tocca l’immagine per aprirla</p><div style="max-height:52vh;overflow:auto;display:grid;gap:14px">${l.map(x=>`<button data-laggiu="${x.a}/${x.i}" style="display:flex;gap:14px;align-items:center;text-align:left"><span class="pp" style="width:92px;height:92px;flex:none">${im(x)}</span><span style="font-size:19px">È in<br><b>${album(x.a).n}</b></span></button>`).join('')}</div><button class="b" data-no style="width:100%;margin-top:18px">Va bene</button></div>`;
+  d.onclick=e=>{const b=e.target.closest('button');if(!b&&e.target!==d)return;d.remove();if(b?.dataset.laggiu)vai('foto/'+b.dataset.laggiu)};
+  document.body.append(d);d.querySelectorAll('[data-mini]').forEach(riempi);
+}
 async function carica(){
   const l=nuovi.slice(),a=nuovoA,velo=document.createElement('div');velo.className='velo';velo.innerHTML='<div role="status"><div class="gira"></div><h2 style="margin-top:18px">Carico le immagini</h2><p id="qta"></p><p style="margin-top:8px">Tieni aperta questa pagina</p></div>';document.body.append(velo);
-  const dillo=n=>$('#qta').textContent=`${n} di ${l.length}`;let voci=[],ops=[],doppie=0,rotte=0,fatte=0,q=Math.floor(Date.now()/1000);const visti=new Set;
+  const dillo=n=>$('#qta').textContent=`${n} di ${l.length}`;let voci=[],ops=[],gia=[],ripetute=0,rotte=0,fatte=0,q=Math.floor(Date.now()/1000);const visti=new Set;
   try{
     let finite=0;dillo(1);
     const esiti=await Promise.all(l.map(o=>avanti(o).then(x=>{finite++;dillo(Math.min(l.length,finite+1));return x})));
+    /* prima di dire che un'immagine c'e' gia' si rilegge l'archivio vero, non quello che ricorda il telefono */
+    if(esiti.some(x=>x&&!x.rotta&&trova(x.r.i))){noto=null;await inFila(aggiorna)}
     for(let n=0;n<l.length;n++){const x=esiti[n];if(!x)continue;if(x.rotta){rotte++;continue}
-      const r=x.r,c=trova(r.i);if(visti.has(r.i)||c&&!c.t){doppie++;continue}visti.add(r.i);
+      const r=x.r,c=trova(r.i);if(visti.has(r.i)){if(!gia.some(y=>y.i===r.i))ripetute++;continue}visti.add(r.i);if(c&&!c.t){gia.push(c);continue}
       if(c){ops.push({i:r.i,k:'t',x:null});fatte++;continue}
       if(!x.s){const[s,m]=await Promise.all([manda(r.b),r.m?manda(r.m):null]);x.s=s;x.m=m}
       voci.push({path:`${a}/${r.i}.${r.e}`,sha:x.s,b:r.b.size});if(x.m)voci.push({path:`mini/${r.i}.jpg`,sha:x.m,b:r.m.size});
@@ -395,8 +404,8 @@ async function carica(){
     }
     if(ops.length){await salva(voci,ops,`Aggiunte ${fatte} in ${a}`);imposta()}
     nuovi.forEach(f=>URL.revokeObjectURL(f.u));nuovi=[];nuovoA='';velo.remove();
-    let t=fatte?(fatte===1?'Caricata!':`Caricate ${fatte}!`):'';if(doppie)t+=(t?' ':'')+(doppie===1?'Una c’era già.':`${doppie} c’erano già.`);if(rotte)t+=(t?' ':'')+(rotte===1?'Una non si apre, l’ho saltata.':`${rotte} non si aprono, le ho saltate.`);
-    avviso(t,4500);punti['album/'+a]=0;filtro='tutto';sostituisci('album/'+a);
+    let t=fatte?(fatte===1?'Caricata!':`Caricate ${fatte}!`):'';if(ripetute)t+=(t?' ':'')+(ripetute===1?'Una era doppia.':`${ripetute} erano doppie.`);if(rotte)t+=(t?' ':'')+(rotte===1?'Una non si apre, l’ho saltata.':`${rotte} non si aprono, le ho saltate.`);
+    if(t)avviso(t,4500);punti['album/'+a]=0;filtro='tutto';sostituisci('album/'+a);if(gia.length)ceGia(gia.map(x=>trova(x.i)).filter(Boolean));
   }catch(e){velo.remove();spiega(e)}
 }
 function spiega(e){avviso(e.st===0?'Non c’è internet. Riprova quando torna.':e.st===401||e.st===403?'La chiave non funziona più: dillo a Fabrizio.':e.st===404?'Non trovo l’archivio: dillo a Fabrizio.':'Qualcosa non ha funzionato. Riprova tra un momento.',5500)}
