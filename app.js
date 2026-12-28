@@ -2,7 +2,7 @@
 /* ============ IMPOSTAZIONI ============ */
 const PROPRIETARIO='Fabio6670', ARCHIVIO='immagini-archivio', RAMO='main';
 const LIMITE=1024*1024*1024, AVVISO=800*1024*1024, MAXFILE=40*1024*1024;
-const ADMIN=!!window.ADMIN, VERSIONE=12; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
+const ADMIN=!!window.ADMIN, VERSIONE=13; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
 const ALBUM=[
  {k:'buongiorno',n:'Buongiorno',bk:'radial-gradient(#fff8 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff8 4px,#0000 4.5px) 11px 11px/22px 22px,#f0c56b',c:'#7d4c12',p:'#f0be5a'},
  {k:'buonanotte',n:'Buonanotte',bk:'radial-gradient(#fff7 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff7 4px,#0000 4.5px) 11px 11px/22px 22px,#dd9c9c',c:'#7e3030',p:'#e58c93'},
@@ -86,14 +86,25 @@ const salva=(voci,ops,msg)=>inFila(async()=>{
     }catch(e){noto=null;if(g<4&&(e.st===422||e.st===409)){await attesa(400*(g+1));continue}throw e}
   }
 });
-let tCoda;
+let tCoda,svuotando=false;
 function segna(i,k,x){coda.push({i,k,x});mem.scrivi('coda',coda);applica(S,[{i,k,x}]);arricchisci();clearTimeout(tCoda);tCoda=setTimeout(svuotaCoda,5000)}
 async function svuotaCoda(){
-  clearTimeout(tCoda);const n=coda.length;if(!n||!chiave)return;
+  clearTimeout(tCoda);const n=coda.length;if(!n||!chiave||svuotando)return;let n0=0;
   const ops=coda.slice(0,n);
-  try{await salva([],ops,'Segni aggiornati');coda=coda.slice(n);mem.scrivi('coda',coda)}catch(e){/* resta in coda, si riprova */}
+  svuotando=true;
+  try{await salva([],ops,'Segni aggiornati');coda=coda.slice(n);mem.scrivi('coda',coda)}catch(e){n0=-1/* resta in coda, si riprova */}
+  svuotando=false;if(n0===0&&coda.length)tCoda=setTimeout(svuotaCoda,3000);
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)svuotaCoda()});
+/* "Gia' mandata": su Android la condivisione non sempre risponde (o la pagina viene chiusa mentre e' aperto WhatsApp).
+   Quindi si annota l'immagine prima di aprire la condivisione, e se si passa a un'altra app vale come mandata. */
+let inviando=null;
+const inizioInvio=i=>{inviando={i}};
+function fineInvio(ok){
+  const p=inviando;inviando=null;if(!p||!ok)return;
+  if(!(S.v[p.i]||{}).s)segna(p.i,'s',1);
+  if(rotta.v==='foto'&&rotta.i===p.i&&$('#mandata')&&trova(p.i))$('#mandata').innerHTML=mandata(trova(p.i));
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(inviando)fineInvio(true);svuotaCoda()}});
 addEventListener('online',svuotaCoda);
 
 /* immagini: si scaricano con la chiave e si tengono pronte sul telefono */
@@ -233,9 +244,12 @@ const mandata=x=>x.s?`<button data-nonmandata="${x.i}" style="background:#6f8f7e
 function misura(sc){const m=$('img,video',sc);if(!m)return;const f=()=>{const st=getComputedStyle(sc),W=sc.clientWidth-parseFloat(st.paddingLeft)*2-20,H=sc.clientHeight-parseFloat(st.paddingTop)-parseFloat(st.paddingBottom)-20,w=m.naturalWidth||m.videoWidth,h=m.naturalHeight||m.videoHeight;if(!w)return;const k=Math.min(W/w,H/h);m.style.width=w*k+'px';m.style.height=h*k+'px'};f();m.onload=m.onloadedmetadata=f}
 async function condividi(x,b){
   if(!b)return;const f=new File([b],`${x.a}-${x.i}.${x.e}`,{type:b.type});
-  if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')avviso('Non sono riuscito ad aprire la condivisione. Riprova.');return false}}
-  else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click();avviso('L’ho salvata sul telefono: ora puoi mandarla da lì.',4500)}
-  segna(x.i,'s',1);return true;
+  inizioInvio(x.i);
+  if(navigator.canShare?.({files:[f]})){
+    try{await navigator.share({files:[f]});fineInvio(true)}
+    catch(e){if(inviando&&inviando.i===x.i){fineInvio(false);if(e.name!=='AbortError')avviso('Non sono riuscito ad aprire la condivisione. Riprova.')}}
+  }else{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;a.click();avviso('L’ho salvata sul telefono: ora puoi mandarla da lì.',4500);fineInvio(true)}
+  return !!(S.v[x.i]||{}).s;
 }
 /* --- cinema --- */
 let musica;
