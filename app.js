@@ -2,13 +2,14 @@
 /* ============ IMPOSTAZIONI ============ */
 const PROPRIETARIO='Fabio6670', ARCHIVIO='immagini-archivio', RAMO='main';
 const LIMITE=1024*1024*1024, AVVISO=800*1024*1024, MAXFILE=40*1024*1024;
-const ADMIN=!!window.ADMIN, VERSIONE=15; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
+const ADMIN=!!window.ADMIN, VERSIONE=16; /* a ogni modifica: usare ./versione.sh, che la cambia dappertutto */
 const ALBUM=[
  {k:'buongiorno',n:'Buongiorno',bk:'radial-gradient(#fff8 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff8 4px,#0000 4.5px) 11px 11px/22px 22px,#f0c56b',c:'#7d4c12',p:'#f0be5a'},
  {k:'buonanotte',n:'Buonanotte',bk:'radial-gradient(#fff7 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff7 4px,#0000 4.5px) 11px 11px/22px 22px,#dd9c9c',c:'#7e3030',p:'#e58c93'},
  {k:'frasi',n:'Frasi',bk:'repeating-linear-gradient(90deg,#a3bcae 0 15px,#c0d2c7 15px 30px)',c:'#8a5520',cc:'#3c5a4a',p:'#f0be5a'},
  {k:'frasi-spirituali',n:'Frasi spirituali',bk:'repeating-linear-gradient(45deg,#c9a4b8 0 11px,#d9bccb 11px 22px)',c:'#623650',p:'#dfa9c4'},
- {k:'bacheca',n:'Bacheca',bk:'radial-gradient(#fff7 5px,#0000 5.5px) 0 0/30px 30px,repeating-linear-gradient(0deg,#e9cfa6 0 13px,#e3c597 13px 26px)',c:'#7a4a2c',p:'#e9a77c'}];
+ {k:'bacheca',n:'Bacheca',bk:'radial-gradient(#fff7 5px,#0000 5.5px) 0 0/30px 30px,repeating-linear-gradient(0deg,#e9cfa6 0 13px,#e3c597 13px 26px)',c:'#7a4a2c',p:'#e9a77c'},
+ {k:'storielle',n:'Storielle',bk:'radial-gradient(#fff8 4px,#0000 4.5px) 0 0/22px 22px,radial-gradient(#fff8 4px,#0000 4.5px) 11px 11px/22px 22px,#a5c6dc',c:'#2c5673',p:'#8fbad6'}];
 const album=k=>ALBUM.find(a=>a.k===k);
 
 /* ============ ATTREZZI ============ */
